@@ -1,47 +1,1384 @@
-CREATE TABLE IF NOT EXISTS members (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    phone TEXT,
-    national_id TEXT,
-    email TEXT,
-    role TEXT DEFAULT 'Member',
-    status TEXT DEFAULT 'Pending',
-    savings NUMERIC DEFAULT 0,
-    loan NUMERIC DEFAULT 0,
-    channel TEXT DEFAULT 'M-Pesa',
-    pin TEXT DEFAULT '1234',
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B CIRCLE | Digital Welfare & Lending Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5', 100: '#d1fae5', 500: '#10b981',
+                            600: '#059669', 700: '#047857', 800: '#065f46', 900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .tab-active { border-bottom: 2px solid #059669; color: #059669; font-weight: 600; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
-CREATE TABLE IF NOT EXISTS transactions (
-    code TEXT PRIMARY KEY,
-    member_id TEXT,
-    member_name TEXT,
-    channel TEXT,
-    amount NUMERIC DEFAULT 0,
-    status TEXT DEFAULT 'Pending',
-    date TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
-CREATE TABLE IF NOT EXISTS portal_settings (
-    id INTEGER PRIMARY KEY DEFAULT 1,
-    mpesa TEXT DEFAULT '522522',
-    account TEXT DEFAULT 'BCIRCLE#ID',
-    airtel TEXT DEFAULT '889012',
-    admin_pin TEXT DEFAULT '1111',
-    owner_pin TEXT DEFAULT '9999'
-);
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center text-white font-bold text-xl shadow-md shadow-brand-600/20">
+                        B
+                    </div>
+                    <div>
+                        <span class="font-bold text-lg tracking-tight text-slate-900">B CIRCLE</span>
+                        <span id="active-role-badge" class="ml-2 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                            Member View
+                        </span>
+                    </div>
+                </div>
 
-INSERT INTO portal_settings (id, mpesa, account, airtel, admin_pin, owner_pin)
-VALUES (1, '522522', 'BCIRCLE#ID', '889012', '1111', '9999')
-ON CONFLICT (id) DO NOTHING;
+                <nav class="hidden md:flex space-x-6 h-full">
+                    <button onclick="switchTab('payments')" id="nav-payments" class="tab-btn tab-active inline-flex items-center px-1 pt-1 text-sm transition-colors">
+                        <i class="fa-solid fa-mobile-screen-button mr-2"></i> Payments & M-Pesa
+                    </button>
+                    <button onclick="switchTab('admin')" id="nav-admin" class="tab-btn hidden text-slate-500 hover:text-slate-700 inline-flex items-center px-1 pt-1 text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-user-check mr-2"></i> Admin Panel
+                    </button>
+                    <button onclick="switchTab('owner')" id="nav-owner" class="tab-btn hidden text-slate-500 hover:text-slate-700 inline-flex items-center px-1 pt-1 text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-crown mr-2 text-amber-500"></i> Owner Control
+                    </button>
+                    <button onclick="switchTab('sync')" id="nav-sync" class="tab-btn text-slate-500 hover:text-slate-700 inline-flex items-center px-1 pt-1 text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Sheets & Deploy
+                    </button>
+                </nav>
 
--- Enable public read/write access via Anon Key (customize RLS later if needed)
-ALTER TABLE members ENABLE ROW LEVEL SECURITY;
-ALTER TABLE transactions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE portal_settings ENABLE ROW LEVEL SECURITY;
+                <div class="flex items-center gap-2">
+                    <button onclick="openRoleModal()" id="role-switch-btn" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl border border-slate-300 transition-colors">
+                        <i class="fa-solid fa-lock text-slate-600"></i>
+                        <span id="role-btn-text">Staff Login</span>
+                    </button>
+                    <button onclick="openModal('register-modal')" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl shadow-sm transition-all active:scale-95">
+                        <i class="fa-solid fa-user-plus"></i>
+                        <span class="hidden sm:inline">Register</span>
+                    </button>
+                </div>
+            </div>
+        </div>
 
-CREATE POLICY "Allow all on members" ON members FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all on transactions" ON transactions FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all on portal_settings" ON portal_settings FOR ALL USING (true) WITH CHECK (true);
+        <div class="flex md:hidden border-t border-slate-200 bg-slate-50 overflow-x-auto">
+            <button onclick="switchTab('payments')" id="mob-payments" class="flex-1 py-3 px-2 text-xs font-semibold text-center text-brand-600 border-b-2 border-brand-600 whitespace-nowrap">
+                Payments
+            </button>
+            <button onclick="switchTab('admin')" id="mob-admin" class="hidden flex-1 py-3 px-2 text-xs font-medium text-center text-slate-600 whitespace-nowrap">
+                Admin
+            </button>
+            <button onclick="switchTab('owner')" id="mob-owner" class="hidden flex-1 py-3 px-2 text-xs font-medium text-center text-amber-700 whitespace-nowrap">
+                Owner
+            </button>
+            <button onclick="switchTab('sync')" id="mob-sync" class="flex-1 py-3 px-2 text-xs font-medium text-center text-slate-600 whitespace-nowrap">
+                Sync
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Members</p>
+                    <p id="stat-total-members" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Approved Savings</p>
+                    <p id="stat-approved-savings" class="text-2xl font-bold text-brand-600 mt-1">KES 0</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-vault"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Active Loans Issued</p>
+                    <p id="stat-active-loans" class="text-2xl font-bold text-slate-900 mt-1">KES 0</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-hand-holding-dollar"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Pending Approvals</p>
+                    <p id="stat-pending" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </div>
+            </div>
+        </section>
+
+        <div id="view-payments" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-1 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-900">Payment Channels</h3>
+                            <p class="text-xs text-slate-500">Official group deposit details</p>
+                        </div>
+                        <span class="px-2.5 py-1 text-xs font-semibold bg-brand-50 text-brand-700 rounded-full border border-brand-200">Active</span>
+                    </div>
+
+                    <form id="channel-settings-form" onsubmit="saveChannelSettings(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">M-Pesa Paybill / Till No.</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-brand-600 font-bold text-xs">M-PESA</span>
+                                <input type="text" id="cfg-mpesa" value="522522" required class="w-full pl-16 pr-3 py-2 text-sm border border-slate-300 rounded-xl font-mono disabled:bg-slate-100">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Account Reference Format</label>
+                            <input type="text" id="cfg-account" value="BCIRCLE#ID" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl font-mono disabled:bg-slate-100">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Airtel Money Business Code</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-red-600 font-bold text-xs">AIRTEL</span>
+                                <input type="text" id="cfg-airtel" value="889012" required class="w-full pl-16 pr-3 py-2 text-sm border border-slate-300 rounded-xl font-mono disabled:bg-slate-100">
+                            </div>
+                        </div>
+
+                        <button type="submit" id="save-channel-btn" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium py-2.5 rounded-xl transition-colors">
+                            Update Channel Config (Owner Only)
+                        </button>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="border-b border-slate-100 pb-4 mb-5">
+                            <h3 class="font-bold text-slate-900">Submit or Verify Mobile Money Receipt</h3>
+                            <p class="text-xs text-slate-500">Members can submit receipts for Admin approval; Admins & Owners verify and credit savings immediately.</p>
+                        </div>
+
+                        <form id="verify-tx-form" onsubmit="verifyTransaction(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Select Member *</label>
+                                <select id="tx-member-select" onchange="handleReceiptMemberChange()" required class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white"></select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Transaction Code (e.g. QWE123RTY4) *</label>
+                                <input type="text" id="tx-code" required placeholder="QWE123RTY4" maxlength="12" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl uppercase font-mono">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Amount (KES) *</label>
+                                <input type="number" id="tx-amount" required min="50" step="1" placeholder="2500" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 mb-1">Payment Channel</label>
+                                <select id="tx-channel" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white">
+                                    <option value="M-Pesa">M-Pesa</option>
+                                    <option value="Airtel Money">Airtel Money</option>
+                                    <option value="Bank / Cash">Bank / Cash</option>
+                                </select>
+                            </div>
+
+                            <div class="sm:col-span-2">
+                                <button type="submit" id="tx-submit-btn" class="w-full sm:w-auto px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl shadow-sm transition-all">
+                                    <i class="fa-solid fa-paper-plane mr-2"></i>Submit Receipt for Approval
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h4 id="tx-records-heading" class="text-xs font-bold text-slate-500 uppercase tracking-wider">Member Contribution Records</h4>
+                                <p id="tx-records-subtitle" class="text-[11px] text-slate-400">Showing contribution records for a single member.</p>
+                            </div>
+                            <select id="tx-member-filter" onchange="renderTransactions()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+                        </div>
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                                    <tr>
+                                        <th class="py-2.5 px-3">Receipt</th>
+                                        <th class="py-2.5 px-3">Member</th>
+                                        <th class="py-2.5 px-3">Amount</th>
+                                        <th class="py-2.5 px-3">Status</th>
+                                        <th class="py-2.5 px-3 text-right">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tx-log-body" class="divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-admin" class="hidden space-y-6">
+            <div class="bg-brand-900 text-white p-6 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-brand-300">Admin Approval Queue</span>
+                    <h2 class="text-xl font-bold mt-1">Verify Members & Approve Mobile Money Deposits</h2>
+                    <p class="text-xs text-brand-100 mt-1">Review newly registered members and confirm M-Pesa/Airtel payments before crediting group savings.</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+                        <h3 class="font-bold text-slate-900">Pending Member Registrations</h3>
+                        <span id="admin-pending-member-count" class="px-2.5 py-0.5 text-xs font-bold bg-amber-100 text-amber-800 rounded-full">0</span>
+                    </div>
+                    <div id="admin-pending-members-list" class="divide-y divide-slate-200"></div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+                        <h3 class="font-bold text-slate-900">Pending Payment Receipts</h3>
+                        <span id="admin-pending-tx-count" class="px-2.5 py-0.5 text-xs font-bold bg-amber-100 text-amber-800 rounded-full">0</span>
+                    </div>
+                    <div id="admin-pending-tx-list" class="divide-y divide-slate-200"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-owner" class="hidden space-y-6">
+            <div class="bg-slate-900 text-white p-6 rounded-2xl shadow-sm border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-400">
+                        <i class="fa-solid fa-crown"></i> Super-Admin / Owner Control Center
+                    </span>
+                    <h2 class="text-xl font-bold mt-1">Full Group Governance & Member Account Control</h2>
+                    <p class="text-xs text-slate-300 mt-1">Edit any member profile, directly set or reset passwords/PINs, adjust balances, promote Admins, or remove members.</p>
+                </div>
+                <div class="bg-slate-800 px-4 py-3 rounded-xl border border-slate-700 text-xs space-y-1">
+                    <p class="text-slate-400">Staff Access PINs (Configurable below):</p>
+                    <p>Admin PIN: <strong id="display-admin-pin" class="font-mono text-emerald-400">1111</strong> | Owner PIN: <strong id="display-owner-pin" class="font-mono text-amber-400">9999</strong></p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h3 class="font-bold text-slate-900">Master Member Accounts & Credentials</h3>
+                        <p class="text-xs text-slate-500">Full edit, direct password/PIN reset, role assignment, and permanent removal.</p>
+                    </div>
+                    <button onclick="openStaffPinModal()" class="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium px-4 py-2.5 rounded-xl">
+                        <i class="fa-solid fa-shield-halved text-amber-400"></i> Change Admin & Owner PINs
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-3.5 px-4">ID & Role</th>
+                                <th class="py-3.5 px-4">Member & Contact</th>
+                                <th class="py-3.5 px-4">National ID</th>
+                                <th class="py-3.5 px-4">Current PIN / Pass</th>
+                                <th class="py-3.5 px-4">Savings / Loan</th>
+                                <th class="py-3.5 px-4 text-right">Owner Controls</th>
+                            </tr>
+                        </thead>
+                        <tbody id="owner-table-body" class="divide-y divide-slate-200 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-sync" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="font-bold text-slate-900 text-lg">Google Sheets Sync & Backup</h3>
+                    <p class="text-sm text-slate-600">
+                        Configure your sync endpoint URL below so registrations, approvals, and PIN updates sync directly to your Google Sheet, or export local backups anytime.
+                    </p>
+                    <div class="space-y-2">
+                        <label class="block text-xs font-semibold text-slate-700 uppercase">Sync Endpoint URL (https://script.google.com/macros/s/.../exec)</label>
+                        <div class="flex gap-2">
+                            <input type="url" id="webhook-url-input" placeholder="https://script.google.com/macros/s/..." class="flex-1 px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                            <button onclick="saveWebhookUrl()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-4 py-2 rounded-xl">
+                                Save URL
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-3 pt-4 border-t border-slate-100">
+                        <button onclick="exportCSV()" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl">
+                            <i class="fa-solid fa-file-csv"></i> Export CSV
+                        </button>
+                        <button onclick="exportJSON()" class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl">
+                            <i class="fa-solid fa-file-code"></i> Export JSON
+                        </button>
+                        <button onclick="resetDemoData()" class="inline-flex items-center gap-2 bg-white hover:bg-red-50 text-red-600 border border-red-200 text-sm font-medium px-4 py-2.5 rounded-xl">
+                            <i class="fa-solid fa-rotate"></i> Reset Sample Data
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+                    <div>
+                        <h3 class="font-bold text-slate-900 text-base">Live Sync & Portal Status</h3>
+                        <p class="text-xs text-slate-500 mt-1">Updates from member registration, payment verification, and account edits are dispatched to your configured sync URL.</p>
+                        <div class="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-500 font-medium">Sync Endpoint:</span>
+                                <span id="sync-status-text" class="font-mono font-semibold text-slate-700">Not configured</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-500 font-medium">Contribution View Scope:</span>
+                                <span class="font-semibold text-brand-700">Single-Member Filtered</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="role-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-900">Switch Access Role</h3>
+                <button onclick="closeModal('role-modal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="handleRoleLogin(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Select Role</label>
+                    <select id="login-role-select" onchange="togglePinField()" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white">
+                        <option value="MEMBER">Member (Public View)</option>
+                        <option value="ADMIN">Admin (Approve Members & Payments)</option>
+                        <option value="OWNER">Owner (Full Edit, Passwords & Removals)</option>
+                    </select>
+                </div>
+
+                <div id="login-pin-wrapper" class="hidden">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Enter Access PIN *</label>
+                    <input type="password" id="login-pin-input" maxlength="6" placeholder="Default: 1111 (Admin) or 9999 (Owner)" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl font-mono">
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('role-modal')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white rounded-xl">Activate Role</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="register-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-900">Register New Welfare Member</h3>
+                <button onclick="closeModal('register-modal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="register-form" onsubmit="handleRegisterMember(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+                    <input type="text" id="reg-name" required placeholder="e.g. Grace Wanjiku Kamau" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number (+254 / 07xx) *</label>
+                        <input type="tel" id="reg-phone" required placeholder="0712345678" pattern="^(?:\+254|0)[17]\d{8}$" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">National ID Number *</label>
+                        <input type="text" id="reg-nid" required placeholder="e.g. 34567890" pattern="\d{6,10}" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address *</label>
+                        <input type="email" id="reg-email" required placeholder="grace@example.co.ke" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Set Member PIN / Password *</label>
+                        <input type="text" id="reg-pin" required placeholder="e.g. 1234" maxlength="12" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl font-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Initial Savings Deposit (KES)</label>
+                        <input type="number" id="reg-savings" min="0" value="1000" required class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Channel</label>
+                        <select id="reg-channel" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white">
+                            <option value="M-Pesa">M-Pesa</option>
+                            <option value="Airtel Money">Airtel Money</option>
+                            <option value="Cash">Cash</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('register-modal')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white rounded-xl">Save & Register</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="owner-edit-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-900 text-white">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-crown text-amber-400"></i>
+                    <h3 class="font-bold">Owner: Edit Member & Credentials</h3>
+                </div>
+                <button onclick="closeModal('owner-edit-modal')" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="handleOwnerSaveMember(event)" class="p-6 space-y-4">
+                <input type="hidden" id="edit-member-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+                        <input type="text" id="edit-name" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number *</label>
+                        <input type="text" id="edit-phone" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl font-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">National ID *</label>
+                        <input type="text" id="edit-nid" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address *</label>
+                        <input type="email" id="edit-email" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Group Role</label>
+                        <select id="edit-role" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+                            <option value="Member">Member</option>
+                            <option value="Admin">Admin</option>
+                            <option value="Owner">Owner</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Account Status</label>
+                        <select id="edit-status" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white">
+                            <option value="Approved">Approved</option>
+                            <option value="Pending">Pending</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-amber-700 mb-1">Password / PIN *</label>
+                        <input type="text" id="edit-pin" required class="w-full px-3 py-2 text-sm border border-amber-300 bg-amber-50/40 rounded-xl font-mono font-bold">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Savings Balance (KES)</label>
+                        <input type="number" id="edit-savings" min="0" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Loan Balance (KES)</label>
+                        <input type="number" id="edit-loan" min="0" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
+                    </div>
+                </div>
+
+                <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('owner-edit-modal')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white rounded-xl">Save All Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="finance-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-900">Member Financial Action</h3>
+                <button onclick="closeModal('finance-modal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="finance-form" onsubmit="handleFinanceAction(event)" class="p-6 space-y-4">
+                <input type="hidden" id="fin-member-id">
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                    <p class="text-slate-500">Member:</p>
+                    <p id="fin-member-display" class="font-bold text-slate-900 text-sm mt-0.5"></p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Transaction Type</label>
+                    <select id="fin-type" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-white">
+                        <option value="DEPOSIT">Add Savings Deposit (+)</option>
+                        <option value="LOAN">Issue Welfare Loan (+ Loan Bal)</option>
+                        <option value="REPAY">Loan Repayment (- Loan Bal)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Amount (KES) *</label>
+                    <input type="number" id="fin-amount" required min="1" placeholder="1000" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Reference / M-Pesa Code</label>
+                    <input type="text" id="fin-ref" placeholder="Optional receipt code" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl uppercase font-mono">
+                </div>
+
+                <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('finance-modal')" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white rounded-xl">Confirm Entry</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="reset-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-key text-brand-600"></i>
+                    <h3 class="font-bold text-slate-900">Reset Member Password / PIN</h3>
+                </div>
+                <button onclick="closeModal('reset-modal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <input type="hidden" id="reset-member-id">
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1">
+                    <p class="text-xs text-slate-500">Account Holder</p>
+                    <p id="reset-member-name" class="text-sm font-bold text-slate-900"></p>
+                    <p id="reset-member-email" class="text-xs font-mono text-brand-700"></p>
+                </div>
+
+                <div id="owner-direct-reset-box" class="hidden p-3.5 bg-amber-50 border border-amber-200 rounded-xl space-y-3">
+                    <p class="text-xs font-semibold text-amber-900"><i class="fa-solid fa-crown mr-1"></i> Owner Instant Reset (No OTP Required)</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="owner-instant-pin" placeholder="Enter new PIN/password" maxlength="12" class="flex-1 px-3 py-2 text-sm border border-amber-300 rounded-xl font-mono bg-white">
+                        <button type="button" onclick="ownerInstantReset()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl">
+                            Set Now
+                        </button>
+                    </div>
+                </div>
+
+                <div id="reset-step-1">
+                    <button onclick="sendResetCode()" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl">
+                        <i class="fa-solid fa-paper-plane mr-2"></i>Send Email Verification OTP
+                    </button>
+                </div>
+
+                <form id="reset-step-2" onsubmit="completePinReset(event)" class="hidden space-y-3 pt-2 border-t border-slate-100">
+                    <div class="p-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-800">
+                        Verification OTP: <strong id="demo-otp-display" class="font-mono text-brand-700"></strong>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Enter 6-Digit Email OTP *</label>
+                        <input type="text" id="reset-otp-input" required maxlength="6" placeholder="123456" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">New Password / PIN *</label>
+                        <input type="text" id="reset-new-pin" required maxlength="12" placeholder="New PIN or password" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl font-mono">
+                    </div>
+                    <button type="submit" class="w-full py-2.5 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl">
+                        Verify & Update Password
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="staff-pin-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-900">Update Staff Access PINs</h3>
+                <button onclick="closeModal('staff-pin-modal')" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="saveStaffPins(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">New Admin PIN *</label>
+                    <input type="text" id="new-admin-pin" required maxlength="6" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl font-mono">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">New Owner PIN *</label>
+                    <input type="text" id="new-owner-pin" required maxlength="6" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl font-mono">
+                </div>
+                <div class="pt-2 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('staff-pin-modal')" class="px-4 py-2 text-sm text-slate-600 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-slate-900 text-white rounded-xl">Save PINs</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_MEMBERS = [
+            { id: 'BC-101', name: 'David Kiprop Kosgei', phone: '+254712345678', nationalId: '28491023', email: 'd.kosgei@example.co.ke', role: 'Owner', status: 'Approved', savings: 45000, loan: 15000, channel: 'M-Pesa', pin: '1234' },
+            { id: 'BC-102', name: 'Faith Njeri Mwangi', phone: '+254722987654', nationalId: '31904812', email: 'faith.mwangi@example.co.ke', role: 'Admin', status: 'Approved', savings: 62500, loan: 0, channel: 'M-Pesa', pin: '4321' },
+            { id: 'BC-103', name: 'Brian Ochieng Otieno', phone: '+254733456123', nationalId: '33019284', email: 'brian.otieno@example.co.ke', role: 'Member', status: 'Pending', savings: 5000, loan: 0, channel: 'Airtel Money', pin: '0000' },
+            { id: 'BC-104', name: 'Amina Hassan Mohamed', phone: '+254701556677', nationalId: '29847120', email: 'amina.hassan@example.co.ke', role: 'Member', status: 'Approved', savings: 38000, loan: 10000, channel: 'M-Pesa', pin: '2580' }
+        ];
+
+        const DEFAULT_TRANSACTIONS = [
+            { code: 'QWE892RTY1', memberId: 'BC-101', memberName: 'David Kiprop Kosgei', channel: 'M-Pesa', amount: 5000, status: 'Approved', date: '2026-11-25 14:20' },
+            { code: 'QWE441KLP9', memberId: 'BC-102', memberName: 'Faith Njeri Mwangi', channel: 'M-Pesa', amount: 12500, status: 'Approved', date: '2026-11-26 09:45' },
+            { code: 'QWE772MNB3', memberId: 'BC-103', memberName: 'Brian Ochieng Otieno', channel: 'Airtel Money', amount: 5000, status: 'Pending', date: '2026-11-27 10:15' }
+        ];
+
+        let members = JSON.parse(localStorage.getItem('bcircle_members')) || DEFAULT_MEMBERS;
+        let transactions = JSON.parse(localStorage.getItem('bcircle_txs')) || DEFAULT_TRANSACTIONS;
+        let channelConfig = JSON.parse(localStorage.getItem('bcircle_channels')) || { mpesa: '522522', account: 'BCIRCLE#ID', airtel: '889012' };
+        let staffPins = JSON.parse(localStorage.getItem('bcircle_staff_pins')) || { admin: '1111', owner: '9999' };
+        let webAppUrl = localStorage.getItem('bcircle_webhook_url') || '';
+        let currentRole = sessionStorage.getItem('bcircle_active_role') || 'MEMBER';
+        let activeGeneratedOtp = null;
+
+        async function syncToGoogleSheet(payload) {
+            if (!webAppUrl) return;
+            try {
+                await fetch(webAppUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            } catch (err) {
+                console.error('Google Sheets sync error:', err);
+            }
+        }
+
+        function saveState() {
+            localStorage.setItem('bcircle_members', JSON.stringify(members));
+            localStorage.setItem('bcircle_txs', JSON.stringify(transactions));
+            localStorage.setItem('bcircle_channels', JSON.stringify(channelConfig));
+            localStorage.setItem('bcircle_staff_pins', JSON.stringify(staffPins));
+            applyRolePermissions();
+            updateDashboardStats();
+            updateSyncIndicator();
+            renderAdminQueues();
+            renderOwnerTable();
+            populateMemberSelect();
+            renderTransactions();
+        }
+
+        function openRoleModal() {
+            document.getElementById('login-role-select').value = currentRole;
+            togglePinField();
+            document.getElementById('login-pin-input').value = '';
+            openModal('role-modal');
+        }
+
+        function togglePinField() {
+            const selected = document.getElementById('login-role-select').value;
+            const wrapper = document.getElementById('login-pin-wrapper');
+            if (selected === 'MEMBER') {
+                wrapper.classList.add('hidden');
+            } else {
+                wrapper.classList.remove('hidden');
+            }
+        }
+
+        function handleRoleLogin(e) {
+            e.preventDefault();
+            const targetRole = document.getElementById('login-role-select').value;
+            const enteredPin = document.getElementById('login-pin-input').value.trim();
+
+            if (targetRole === 'ADMIN' && enteredPin !== staffPins.admin && enteredPin !== staffPins.owner) {
+                showToast('Incorrect Admin PIN.', 'error');
+                return;
+            }
+            if (targetRole === 'OWNER' && enteredPin !== staffPins.owner) {
+                showToast('Incorrect Owner PIN.', 'error');
+                return;
+            }
+
+            currentRole = targetRole;
+            sessionStorage.setItem('bcircle_active_role', currentRole);
+            closeModal('role-modal');
+            saveState();
+
+            if (currentRole === 'ADMIN') {
+                switchTab('admin');
+                showToast('Logged in as Admin. You can approve members and payments.');
+            } else if (currentRole === 'OWNER') {
+                switchTab('owner');
+                showToast('Logged in as Owner. Full edit, password & removal access enabled.');
+            } else {
+                switchTab('payments');
+                showToast('Switched to Member View.');
+            }
+        }
+
+        function applyRolePermissions() {
+            const badge = document.getElementById('active-role-badge');
+            const roleBtnText = document.getElementById('role-btn-text');
+            const navAdmin = document.getElementById('nav-admin');
+            const mobAdmin = document.getElementById('mob-admin');
+            const navOwner = document.getElementById('nav-owner');
+            const mobOwner = document.getElementById('mob-owner');
+            const txSubmitBtn = document.getElementById('tx-submit-btn');
+            const saveChannelBtn = document.getElementById('save-channel-btn');
+
+            navAdmin.classList.add('hidden');
+            mobAdmin.classList.add('hidden');
+            navOwner.classList.add('hidden');
+            mobOwner.classList.add('hidden');
+
+            if (currentRole === 'OWNER') {
+                badge.textContent = 'Owner Mode';
+                badge.className = 'ml-2 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300';
+                roleBtnText.textContent = 'Owner (Switch)';
+                navAdmin.classList.remove('hidden');
+                mobAdmin.classList.remove('hidden');
+                navOwner.classList.remove('hidden');
+                mobOwner.classList.remove('hidden');
+                txSubmitBtn.innerHTML = '<i class="fa-solid fa-circle-check mr-2"></i>Verify & Credit Immediately';
+                saveChannelBtn.disabled = false;
+                saveChannelBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else if (currentRole === 'ADMIN') {
+                badge.textContent = 'Admin Mode';
+                badge.className = 'ml-2 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-800 border border-brand-300';
+                roleBtnText.textContent = 'Admin (Switch)';
+                navAdmin.classList.remove('hidden');
+                mobAdmin.classList.remove('hidden');
+                txSubmitBtn.innerHTML = '<i class="fa-solid fa-circle-check mr-2"></i>Verify & Credit Immediately';
+                saveChannelBtn.disabled = true;
+                saveChannelBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                badge.textContent = 'Member View';
+                badge.className = 'ml-2 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200';
+                roleBtnText.textContent = 'Staff Login';
+                txSubmitBtn.innerHTML = '<i class="fa-solid fa-paper-plane mr-2"></i>Submit Receipt for Approval';
+                saveChannelBtn.disabled = true;
+                saveChannelBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+
+            document.getElementById('display-admin-pin').textContent = staffPins.admin;
+            document.getElementById('display-owner-pin').textContent = staffPins.owner;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-slate-900 text-white border-brand-500' :
+                            type === 'warning' ? 'bg-amber-600 text-white border-amber-300' :
+                            'bg-red-600 text-white border-red-300';
+            const icon = type === 'success' ? 'fa-circle-check text-brand-400' :
+                         type === 'warning' ? 'fa-triangle-exclamation text-white' :
+                         'fa-circle-xmark text-white';
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border-l-4 text-sm font-medium transition-all duration-300 ${bgClass}`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-4');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function switchTab(tabName) {
+            ['payments', 'admin', 'owner', 'sync'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const deskBtn = document.getElementById(`nav-${t}`);
+                const mobBtn = document.getElementById(`mob-${t}`);
+                if (deskBtn) deskBtn.classList.remove('tab-active', 'text-brand-600');
+                if (deskBtn) deskBtn.classList.add('text-slate-500');
+                if (mobBtn) mobBtn.classList.remove('text-brand-600', 'border-b-2', 'border-brand-600', 'font-semibold');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeDesk = document.getElementById(`nav-${tabName}`);
+            const activeMob = document.getElementById(`mob-${tabName}`);
+            if (activeDesk) {
+                activeDesk.classList.add('tab-active');
+                activeDesk.classList.remove('text-slate-500');
+            }
+            if (activeMob) {
+                activeMob.classList.add('text-brand-600', 'border-b-2', 'border-brand-600', 'font-semibold');
+            }
+        }
+
+        function formatKES(num) {
+            return 'KES ' + Number(num).toLocaleString('en-KE');
+        }
+
+        function updateDashboardStats() {
+            const totalMembers = members.length;
+            const approvedSavings = members.filter(m => m.status === 'Approved').reduce((sum, m) => sum + Number(m.savings), 0);
+            const activeLoans = members.reduce((sum, m) => sum + Number(m.loan), 0);
+            const pendingCount = members.filter(m => m.status === 'Pending').length;
+
+            document.getElementById('stat-total-members').textContent = totalMembers;
+            document.getElementById('stat-approved-savings').textContent = formatKES(approvedSavings);
+            document.getElementById('stat-active-loans').textContent = formatKES(activeLoans);
+            document.getElementById('stat-pending').textContent = pendingCount;
+        }
+
+        function renderAdminQueues() {
+            const pendingMembers = members.filter(m => m.status === 'Pending');
+            const pendingTxs = transactions.filter(t => t.status === 'Pending');
+
+            document.getElementById('admin-pending-member-count').textContent = pendingMembers.length;
+            document.getElementById('admin-pending-tx-count').textContent = pendingTxs.length;
+
+            const memList = document.getElementById('admin-pending-members-list');
+            memList.innerHTML = pendingMembers.length === 0
+                ? `<p class="p-6 text-xs text-slate-400 text-center">No pending member registrations.</p>`
+                : pendingMembers.map(m => `
+                    <div class="p-4 flex items-center justify-between gap-3">
+                        <div>
+                            <p class="font-semibold text-sm text-slate-900">${m.name} <span class="font-mono text-xs text-slate-500">(${m.id})</span></p>
+                            <p class="text-xs text-slate-500">ID: ${m.nationalId} • ${m.phone} • Initial Deposit: ${formatKES(m.savings)}</p>
+                        </div>
+                        <button onclick="approveMember('${m.id}')" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl">
+                            <i class="fa-solid fa-check mr-1"></i> Approve
+                        </button>
+                    </div>
+                `).join('');
+
+            const txList = document.getElementById('admin-pending-tx-list');
+            txList.innerHTML = pendingTxs.length === 0
+                ? `<p class="p-6 text-xs text-slate-400 text-center">No pending payment receipts to verify.</p>`
+                : pendingTxs.map(tx => `
+                    <div class="p-4 flex items-center justify-between gap-3">
+                        <div>
+                            <p class="font-semibold text-sm text-slate-900">${tx.memberName} — <span class="text-brand-700">${formatKES(tx.amount)}</span></p>
+                            <p class="text-xs text-slate-500 font-mono">Code: ${tx.code} (${tx.channel}) • ${tx.date}</p>
+                        </div>
+                        <button onclick="approvePendingTransaction('${tx.code}')" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl">
+                            <i class="fa-solid fa-circle-check mr-1"></i> Verify & Credit
+                        </button>
+                    </div>
+                `).join('');
+        }
+
+        function approvePendingTransaction(code) {
+            if (currentRole !== 'ADMIN' && currentRole !== 'OWNER') {
+                showToast('Only Admins or Owners can verify payments.', 'error');
+                return;
+            }
+            const tx = transactions.find(t => t.code === code);
+            if (!tx || tx.status === 'Approved') return;
+
+            tx.status = 'Approved';
+            const member = members.find(m => m.id === tx.memberId || m.name === tx.memberName);
+            if (member) {
+                member.savings += Number(tx.amount);
+                syncToGoogleSheet({ action: 'PAYMENT_APPROVED', ...member });
+            }
+            saveState();
+            showToast(`Verified ${tx.code} and credited ${formatKES(tx.amount)}!`);
+        }
+
+        function renderOwnerTable() {
+            const tbody = document.getElementById('owner-table-body');
+            tbody.innerHTML = members.map(m => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3.5 px-4">
+                        <span class="font-mono text-xs font-bold text-slate-700">${m.id}</span>
+                        <span class="block text-[11px] font-semibold ${m.role === 'Owner' ? 'text-amber-600' : m.role === 'Admin' ? 'text-brand-600' : 'text-slate-400'}">${m.role || 'Member'}</span>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-semibold text-slate-900">${m.name}</div>
+                        <div class="text-xs text-slate-500">${m.phone} • ${m.email}</div>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono text-xs text-slate-700">${m.nationalId}</td>
+                    <td class="py-3.5 px-4 font-mono text-xs font-bold text-amber-700">${m.pin || '1234'}</td>
+                    <td class="py-3.5 px-4 text-xs">
+                        <div class="font-semibold text-brand-700">Sav: ${formatKES(m.savings)}</div>
+                        <div class="text-slate-500">Loan: ${formatKES(m.loan)}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
+                        <button onclick="openOwnerEditModal('${m.id}')" class="px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium rounded-lg">
+                            <i class="fa-solid fa-pen mr-1"></i> Edit / Password
+                        </button>
+                        <button onclick="deleteMember('${m.id}')" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-medium rounded-lg">
+                            <i class="fa-solid fa-trash"></i> Remove
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openOwnerEditModal(id) {
+            if (currentRole !== 'OWNER') {
+                showToast('Owner privileges required to edit member records.', 'error');
+                return;
+            }
+            const m = members.find(x => x.id === id);
+            if (!m) return;
+
+            document.getElementById('edit-member-id').value = m.id;
+            document.getElementById('edit-name').value = m.name;
+            document.getElementById('edit-phone').value = m.phone;
+            document.getElementById('edit-nid').value = m.nationalId;
+            document.getElementById('edit-email').value = m.email;
+            document.getElementById('edit-role').value = m.role || 'Member';
+            document.getElementById('edit-status').value = m.status;
+            document.getElementById('edit-pin').value = m.pin || '1234';
+            document.getElementById('edit-savings').value = m.savings;
+            document.getElementById('edit-loan').value = m.loan;
+            openModal('owner-edit-modal');
+        }
+
+        function handleOwnerSaveMember(e) {
+            e.preventDefault();
+            if (currentRole !== 'OWNER') return;
+            const id = document.getElementById('edit-member-id').value;
+            const m = members.find(x => x.id === id);
+            if (!m) return;
+
+            m.name = document.getElementById('edit-name').value.trim();
+            m.phone = document.getElementById('edit-phone').value.trim();
+            m.nationalId = document.getElementById('edit-nid').value.trim();
+            m.email = document.getElementById('edit-email').value.trim();
+            m.role = document.getElementById('edit-role').value;
+            m.status = document.getElementById('edit-status').value;
+            m.pin = document.getElementById('edit-pin').value.trim();
+            m.savings = Number(document.getElementById('edit-savings').value);
+            m.loan = Number(document.getElementById('edit-loan').value);
+
+            syncToGoogleSheet({ action: 'OWNER_EDIT', ...m });
+            saveState();
+            closeModal('owner-edit-modal');
+            showToast(`Updated profile & credentials for ${m.name}.`);
+        }
+
+        function openStaffPinModal() {
+            document.getElementById('new-admin-pin').value = staffPins.admin;
+            document.getElementById('new-owner-pin').value = staffPins.owner;
+            openModal('staff-pin-modal');
+        }
+
+        function saveStaffPins(e) {
+            e.preventDefault();
+            staffPins.admin = document.getElementById('new-admin-pin').value.trim();
+            staffPins.owner = document.getElementById('new-owner-pin').value.trim();
+            saveState();
+            closeModal('staff-pin-modal');
+            showToast('Admin and Owner access PINs updated.');
+        }
+
+        function handleRegisterMember(e) {
+            e.preventDefault();
+            const name = document.getElementById('reg-name').value.trim();
+            let phone = document.getElementById('reg-phone').value.trim();
+            if (phone.startsWith('0')) phone = '+254' + phone.substring(1);
+            const nationalId = document.getElementById('reg-nid').value.trim();
+            const email = document.getElementById('reg-email').value.trim();
+            const pin = document.getElementById('reg-pin').value.trim();
+            const savings = Number(document.getElementById('reg-savings').value) || 0;
+            const channel = document.getElementById('reg-channel').value;
+
+            const nextNum = 101 + members.length + Math.floor(Math.random() * 10);
+            const newMember = {
+                id: `BC-${nextNum}`,
+                name, phone, nationalId, email,
+                role: 'Member',
+                status: (currentRole === 'ADMIN' || currentRole === 'OWNER') ? 'Approved' : 'Pending',
+                savings, loan: 0, channel, pin
+            };
+
+            members.unshift(newMember);
+            if (savings > 0) {
+                transactions.unshift({
+                    code: 'REG' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+                    memberId: newMember.id,
+                    memberName: name,
+                    channel,
+                    amount: savings,
+                    status: newMember.status,
+                    date: new Date().toISOString().slice(0, 16).replace('T', ' ')
+                });
+            }
+
+            syncToGoogleSheet({ action: 'REGISTER', ...newMember });
+            saveState();
+            document.getElementById('register-form').reset();
+            closeModal('register-modal');
+            showToast(`${name} registered (${newMember.status}).`);
+        }
+
+        function approveMember(id) {
+            if (currentRole !== 'ADMIN' && currentRole !== 'OWNER') {
+                showToast('Admin or Owner login required to approve members.', 'error');
+                return;
+            }
+            const member = members.find(m => m.id === id);
+            if (member) {
+                member.status = 'Approved';
+                syncToGoogleSheet({ action: 'MEMBER_APPROVED', ...member });
+                saveState();
+                showToast(`${member.name} is now Approved!`);
+            }
+        }
+
+        function deleteMember(id) {
+            if (currentRole !== 'OWNER') {
+                showToast('Only the Owner can remove members from the group.', 'error');
+                return;
+            }
+            const member = members.find(m => m.id === id);
+            if (!member) return;
+            members = members.filter(m => m.id !== id);
+            syncToGoogleSheet({ action: 'MEMBER_REMOVED', ...member });
+            saveState();
+            showToast(`Removed ${member.name} from the group.`, 'warning');
+        }
+
+        function openFinanceModal(id) {
+            const member = members.find(m => m.id === id);
+            if (!member) return;
+            document.getElementById('fin-member-id').value = member.id;
+            document.getElementById('fin-member-display').textContent = `${member.name} (${member.id}) — Savings: ${formatKES(member.savings)}`;
+            document.getElementById('fin-amount').value = '';
+            document.getElementById('fin-ref').value = '';
+            openModal('finance-modal');
+        }
+
+        function handleFinanceAction(e) {
+            e.preventDefault();
+            const id = document.getElementById('fin-member-id').value;
+            const type = document.getElementById('fin-type').value;
+            const amount = Number(document.getElementById('fin-amount').value);
+            const ref = document.getElementById('fin-ref').value.trim().toUpperCase() || ('TX' + Date.now().toString().slice(-6));
+
+            const member = members.find(m => m.id === id);
+            if (!member || amount <= 0) return;
+
+            if (type === 'DEPOSIT') {
+                member.savings += amount;
+                transactions.unshift({
+                    code: ref, memberId: member.id, memberName: member.name,
+                    channel: member.channel || 'M-Pesa', amount, status: 'Approved',
+                    date: new Date().toISOString().slice(0, 16).replace('T', ' ')
+                });
+                showToast(`Credited ${formatKES(amount)} to ${member.name}.`);
+            } else if (type === 'LOAN') {
+                member.loan += amount;
+                showToast(`Issued ${formatKES(amount)} loan to ${member.name}.`);
+            } else if (type === 'REPAY') {
+                member.loan = Math.max(0, member.loan - amount);
+                showToast(`Recorded ${formatKES(amount)} repayment for ${member.name}.`);
+            }
+
+            syncToGoogleSheet({ action: type, ...member });
+            saveState();
+            closeModal('finance-modal');
+        }
+
+        function openResetModal(id) {
+            const member = members.find(m => m.id === id);
+            if (!member) return;
+            document.getElementById('reset-member-id').value = member.id;
+            document.getElementById('reset-member-name').textContent = `${member.name} (${member.id})`;
+            document.getElementById('reset-member-email').textContent = member.email;
+            document.getElementById('reset-step-1').classList.remove('hidden');
+            document.getElementById('reset-step-2').classList.add('hidden');
+            document.getElementById('reset-otp-input').value = '';
+            document.getElementById('reset-new-pin').value = '';
+            document.getElementById('owner-instant-pin').value = '';
+
+            const ownerBox = document.getElementById('owner-direct-reset-box');
+            if (currentRole === 'OWNER') {
+                ownerBox.classList.remove('hidden');
+            } else {
+                ownerBox.classList.add('hidden');
+            }
+            openModal('reset-modal');
+        }
+
+        function ownerInstantReset() {
+            if (currentRole !== 'OWNER') return;
+            const id = document.getElementById('reset-member-id').value;
+            const newPin = document.getElementById('owner-instant-pin').value.trim();
+            if (!newPin) {
+                showToast('Enter a new PIN or password first.', 'error');
+                return;
+            }
+            const member = members.find(m => m.id === id);
+            if (member) {
+                member.pin = newPin;
+                syncToGoogleSheet({ action: 'OWNER_PIN_RESET', ...member });
+                saveState();
+                closeModal('reset-modal');
+                showToast(`Owner updated password/PIN for ${member.name}.`);
+            }
+        }
+
+        function sendResetCode() {
+            activeGeneratedOtp = Math.floor(100000 + Math.random() * 900000).toString();
+            document.getElementById('demo-otp-display').textContent = activeGeneratedOtp;
+            document.getElementById('reset-step-1').classList.add('hidden');
+            document.getElementById('reset-step-2').classList.remove('hidden');
+            showToast('Verification OTP generated for email reset.');
+        }
+
+        function completePinReset(e) {
+            e.preventDefault();
+            const enteredOtp = document.getElementById('reset-otp-input').value.trim();
+            const newPin = document.getElementById('reset-new-pin').value.trim();
+            const id = document.getElementById('reset-member-id').value;
+
+            if (enteredOtp !== activeGeneratedOtp) {
+                showToast('Invalid OTP code.', 'error');
+                return;
+            }
+            const member = members.find(m => m.id === id);
+            if (member) {
+                member.pin = newPin;
+                syncToGoogleSheet({ action: 'OTP_PIN_RESET', ...member });
+                saveState();
+                closeModal('reset-modal');
+                showToast(`Password/PIN updated for ${member.name}.`);
+            }
+        }
+
+        function loadChannelSettings() {
+            document.getElementById('cfg-mpesa').value = channelConfig.mpesa;
+            document.getElementById('cfg-account').value = channelConfig.account;
+            document.getElementById('cfg-airtel').value = channelConfig.airtel;
+            document.getElementById('webhook-url-input').value = webAppUrl;
+        }
+
+        function saveChannelSettings(e) {
+            e.preventDefault();
+            if (currentRole !== 'OWNER') {
+                showToast('Only the Owner can modify payment channels.', 'error');
+                return;
+            }
+            channelConfig.mpesa = document.getElementById('cfg-mpesa').value.trim();
+            channelConfig.account = document.getElementById('cfg-account').value.trim();
+            channelConfig.airtel = document.getElementById('cfg-airtel').value.trim();
+            saveState();
+            showToast('Payment channel settings updated.');
+        }
+
+        function populateMemberSelect() {
+            const select = document.getElementById('tx-member-select');
+            const filterSelect = document.getElementById('tx-member-filter');
+            const previousSelectVal = select.value;
+            const previousFilterVal = filterSelect.value;
+
+            select.innerHTML = members.map(m => `<option value="${m.id}">${m.name} (${m.id})</option>`).join('');
+            if (previousSelectVal && members.some(m => m.id === previousSelectVal)) {
+                select.value = previousSelectVal;
+            }
+
+            const defaultSingleMemberId = (previousFilterVal && members.some(m => m.id === previousFilterVal))
+                ? previousFilterVal
+                : (select.value || (members[0] ? members[0].id : ''));
+
+            filterSelect.innerHTML = members.map(m => `<option value="${m.id}">${m.name} (${m.id})</option>`).join('');
+            if (defaultSingleMemberId) {
+                filterSelect.value = defaultSingleMemberId;
+            }
+        }
+
+        function handleReceiptMemberChange() {
+            const selectedMemberId = document.getElementById('tx-member-select').value;
+            const filterSelect = document.getElementById('tx-member-filter');
+            if (selectedMemberId && filterSelect) {
+                filterSelect.value = selectedMemberId;
+                renderTransactions();
+            }
+        }
+
+        function verifyTransaction(e) {
+            e.preventDefault();
+            const memberId = document.getElementById('tx-member-select').value;
+            const code = document.getElementById('tx-code').value.trim().toUpperCase();
+            const amount = Number(document.getElementById('tx-amount').value);
+            const channel = document.getElementById('tx-channel').value;
+
+            if (transactions.some(t => t.code === code)) {
+                showToast(`Receipt ${code} already exists!`, 'error');
+                return;
+            }
+
+            const member = members.find(m => m.id === memberId);
+            if (!member) return;
+
+            const isStaff = (currentRole === 'ADMIN' || currentRole === 'OWNER');
+            const txStatus = isStaff ? 'Approved' : 'Pending';
+
+            if (isStaff) {
+                member.savings += amount;
+                syncToGoogleSheet({ action: 'PAYMENT_CREDITED', ...member });
+            }
+
+            transactions.unshift({
+                code, memberId: member.id, memberName: member.name,
+                channel, amount, status: txStatus,
+                date: new Date().toISOString().slice(0, 16).replace('T', ' ')
+            });
+
+            document.getElementById('tx-member-filter').value = member.id;
+            saveState();
+            document.getElementById('verify-tx-form').reset();
+            document.getElementById('tx-member-select').value = member.id;
+            showToast(isStaff
+                ? `Verified ${code} (${formatKES(amount)}) and credited ${member.name}!`
+                : `Receipt ${code} submitted! Awaiting Admin approval.`
+            );
+        }
+
+        function renderTransactions() {
+            const tbody = document.getElementById('tx-log-body');
+            const filterSelect = document.getElementById('tx-member-filter');
+            const heading = document.getElementById('tx-records-heading');
+            const subtitle = document.getElementById('tx-records-subtitle');
+
+            const activeMemberId = filterSelect.value || (members[0] ? members[0].id : '');
+            const activeMember = members.find(m => m.id === activeMemberId);
+
+            const memberTxs = transactions.filter(tx => {
+                if (tx.memberId === activeMemberId) return true;
+                return activeMember && tx.memberName === activeMember.name;
+            });
+
+            if (activeMember) {
+                heading.textContent = `Contribution Records — ${activeMember.name} (${activeMember.id})`;
+                subtitle.textContent = `Showing only ${activeMember.name}'s individual contribution records.`;
+            } else {
+                heading.textContent = 'Member Contribution Records';
+                subtitle.textContent = 'Select a member to view individual contribution records.';
+            }
+
+            if (memberTxs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-3 text-center text-slate-400">No contribution records found for this member.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = memberTxs.slice(0, 10).map(tx => {
+                const isApproved = tx.status === 'Approved';
+                const badge = isApproved
+                    ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-50 text-brand-700">Approved</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700">Pending</span>`;
+
+                const actionCell = (!isApproved && (currentRole === 'ADMIN' || currentRole === 'OWNER'))
+                    ? `<button onclick="approvePendingTransaction('${tx.code}')" class="text-xs font-semibold text-brand-600 hover:underline">Approve</button>`
+                    : `<span class="text-slate-400">—</span>`;
+
+                return `
+                    <tr>
+                        <td class="py-2.5 px-3 font-mono font-semibold text-slate-800">${tx.code}</td>
+                        <td class="py-2.5 px-3 text-slate-800">${tx.memberName}</td>
+                        <td class="py-2.5 px-3 font-semibold text-slate-900">${formatKES(tx.amount)}</td>
+                        <td class="py-2.5 px-3">${badge}</td>
+                        <td class="py-2.5 px-3 text-right">${actionCell}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateSyncIndicator() {
+            const el = document.getElementById('sync-status-text');
+            if (!el) return;
+            if (webAppUrl) {
+                el.textContent = 'Connected';
+                el.className = 'font-mono font-semibold text-brand-700';
+            } else {
+                el.textContent = 'Not configured';
+                el.className = 'font-mono font-semibold text-slate-500';
+            }
+        }
+
+        function saveWebhookUrl() {
+            webAppUrl = document.getElementById('webhook-url-input').value.trim();
+            localStorage.setItem('bcircle_webhook_url', webAppUrl);
+            updateSyncIndicator();
+            showToast('Google Sheets sync URL saved.');
+        }
+
+        function exportCSV() {
+            const headers = ['ID', 'Name', 'Phone', 'National ID', 'Email', 'Role', 'Status', 'Savings (KES)', 'Loan (KES)'];
+            const rows = members.map(m => [m.id, `"${m.name}"`, m.phone, m.nationalId, m.email, m.role || 'Member', m.status, m.savings, m.loan]);
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const link = document.createElement('a');
+            link.setAttribute('href', encodeURI(csvContent));
+            link.setAttribute('download', `bcircle_members_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            showToast('CSV exported.');
+        }
+
+        function exportJSON() {
+            const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify({ members, transactions, channelConfig }, null, 2));
+            const link = document.createElement('a');
+            link.setAttribute('href', dataStr);
+            link.setAttribute('download', `bcircle_backup_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            showToast('JSON backup downloaded.');
+        }
+
+        function resetDemoData() {
+            members = [...DEFAULT_MEMBERS];
+            transactions = [...DEFAULT_TRANSACTIONS];
+            saveState();
+            showToast('Sample welfare records restored.');
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadChannelSettings();
+            saveState();
+        });
+    </script>
+    <script type="module">
+        import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+        const SUPABASE_URL = 'https://iffekszuvahhfpbserwu.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_C045_5Hx-0fpgu8cIsb2w_88eq_5ly';
+        const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        window.supabaseClient = supabase;
+    </script>
+</body>
+</html>
