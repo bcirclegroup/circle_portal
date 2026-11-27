@@ -64,10 +64,7 @@
 
                 <!-- Navigation Tabs (Desktop) -->
                 <nav class="hidden md:flex space-x-6 h-full">
-                    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="tab-btn tab-active inline-flex items-center px-1 pt-1 text-sm transition-colors">
-                        <i class="fa-solid fa-users mr-2"></i> Directory & Ledger
-                    </button>
-                    <button onclick="switchTab('payments')" id="nav-payments" class="tab-btn text-slate-500 hover:text-slate-700 inline-flex items-center px-1 pt-1 text-sm font-medium transition-colors">
+                    <button onclick="switchTab('payments')" id="nav-payments" class="tab-btn tab-active inline-flex items-center px-1 pt-1 text-sm transition-colors">
                         <i class="fa-solid fa-mobile-screen-button mr-2"></i> Payments & M-Pesa
                     </button>
                     <button onclick="switchTab('admin')" id="nav-admin" class="tab-btn hidden text-slate-500 hover:text-slate-700 inline-flex items-center px-1 pt-1 text-sm font-medium transition-colors">
@@ -97,10 +94,7 @@
 
         <!-- Mobile Tab Bar -->
         <div class="flex md:hidden border-t border-slate-200 bg-slate-50 overflow-x-auto">
-            <button onclick="switchTab('dashboard')" id="mob-dashboard" class="flex-1 py-3 px-2 text-xs font-semibold text-center text-brand-600 border-b-2 border-brand-600 whitespace-nowrap">
-                Directory
-            </button>
-            <button onclick="switchTab('payments')" id="mob-payments" class="flex-1 py-3 px-2 text-xs font-medium text-center text-slate-600 whitespace-nowrap">
+            <button onclick="switchTab('payments')" id="mob-payments" class="flex-1 py-3 px-2 text-xs font-semibold text-center text-brand-600 border-b-2 border-brand-600 whitespace-nowrap">
                 Payments
             </button>
             <button onclick="switchTab('admin')" id="mob-admin" class="hidden flex-1 py-3 px-2 text-xs font-medium text-center text-slate-600 whitespace-nowrap">
@@ -161,56 +155,8 @@
             </div>
         </section>
 
-        <!-- TAB 1: MEMBER DIRECTORY & LEDGER -->
-        <div id="view-dashboard" class="space-y-6">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-900">Member Welfare Directory</h2>
-                        <p id="directory-subtitle" class="text-xs text-slate-500 mt-0.5">Public member directory. Log in as Admin or Owner to approve payments, edit records, or reset PINs.</p>
-                    </div>
-                    <div class="flex flex-col sm:flex-row gap-3">
-                        <div class="relative">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                            <input type="text" id="search-input" onkeyup="renderMembers()" placeholder="Search name, ID, phone..." class="w-full sm:w-64 pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-500">
-                        </div>
-                        <select id="status-filter" onchange="renderMembers()" class="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-                            <option value="ALL">All Statuses</option>
-                            <option value="Approved">Approved Only</option>
-                            <option value="Pending">Pending Approval</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                                <th class="py-3.5 px-4">ID</th>
-                                <th class="py-3.5 px-4">Member's Name</th>
-                                <th class="py-3.5 px-4">Phone Number</th>
-                                <th class="py-3.5 px-4">National ID</th>
-                                <th class="py-3.5 px-4">Status</th>
-                                <th class="py-3.5 px-4">Savings (KES)</th>
-                                <th class="py-3.5 px-4">Loan Bal (KES)</th>
-                                <th class="py-3.5 px-4 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="members-table-body" class="divide-y divide-slate-200 text-sm"></tbody>
-                    </table>
-                </div>
-
-                <div id="empty-state" class="hidden py-12 text-center">
-                    <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-                        <i class="fa-solid fa-folder-open text-xl"></i>
-                    </div>
-                    <p class="text-slate-600 font-medium">No matching members found</p>
-                </div>
-            </div>
-        </div>
-
         <!-- TAB 2: PAYMENT CHANNELS & M-PESA VERIFICATION -->
-        <div id="view-payments" class="hidden space-y-6">
+        <div id="view-payments" class="space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <!-- Channel Settings Card -->
                 <div class="lg:col-span-1 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
@@ -792,7 +738,6 @@
             applyRolePermissions();
             updateDashboardStats();
             updateSyncIndicator();
-            renderMembers();
             renderAdminQueues();
             renderOwnerTable();
             populateMemberSelect();
@@ -843,7 +788,7 @@
                 switchTab('owner');
                 showToast('Logged in as Owner. Full edit, password & removal access enabled.');
             } else {
-                switchTab('dashboard');
+                switchTab('payments');
                 showToast('Switched to Member View.');
             }
         }
@@ -918,7 +863,7 @@
         }
 
         function switchTab(tabName) {
-            ['dashboard', 'payments', 'admin', 'owner', 'sync'].forEach(t => {
+            ['payments', 'admin', 'owner', 'sync'].forEach(t => {
                 document.getElementById(`view-${t}`).classList.add('hidden');
                 const deskBtn = document.getElementById(`nav-${t}`);
                 const mobBtn = document.getElementById(`mob-${t}`);
@@ -939,7 +884,7 @@
             }
         }
 
-        // --- 5. KPI & DIRECTORY RENDERING ---
+        // --- 5. KPI SUMMARY ---
         function formatKES(num) {
             return 'KES ' + Number(num).toLocaleString('en-KE');
         }
@@ -954,78 +899,6 @@
             document.getElementById('stat-approved-savings').textContent = formatKES(approvedSavings);
             document.getElementById('stat-active-loans').textContent = formatKES(activeLoans);
             document.getElementById('stat-pending').textContent = pendingCount;
-        }
-
-        function renderMembers() {
-            const tbody = document.getElementById('members-table-body');
-            const emptyState = document.getElementById('empty-state');
-            const query = document.getElementById('search-input').value.toLowerCase().trim();
-            const statusFilter = document.getElementById('status-filter').value;
-
-            const filtered = members.filter(m => {
-                const matchesQuery = m.name.toLowerCase().includes(query) || m.id.toLowerCase().includes(query) || m.phone.includes(query) || m.nationalId.includes(query);
-                const matchesStatus = statusFilter === 'ALL' || m.status === statusFilter;
-                return matchesQuery && matchesStatus;
-            });
-
-            tbody.innerHTML = '';
-            if (filtered.length === 0) {
-                emptyState.classList.remove('hidden');
-                return;
-            }
-            emptyState.classList.add('hidden');
-
-            filtered.forEach(member => {
-                const isApproved = member.status === 'Approved';
-                const statusBadge = isApproved
-                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200">Approved</span>`
-                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Pending</span>`;
-
-                let actionButtons = `
-                    <button onclick="openResetModal('${member.id}')" title="Reset Password / PIN" class="p-2 text-slate-600 hover:text-amber-600 hover:bg-slate-100 rounded-lg">
-                        <i class="fa-solid fa-key"></i>
-                    </button>
-                `;
-
-                if (currentRole === 'ADMIN' || currentRole === 'OWNER') {
-                    if (!isApproved) {
-                        actionButtons = `<button onclick="approveMember('${member.id}')" title="Approve Member" class="p-2 text-brand-600 hover:bg-brand-50 rounded-lg"><i class="fa-solid fa-check"></i></button>` + actionButtons;
-                    }
-                    actionButtons += `
-                        <button onclick="openFinanceModal('${member.id}')" title="Add Savings / Loan" class="p-2 text-slate-600 hover:text-brand-600 hover:bg-slate-100 rounded-lg">
-                            <i class="fa-solid fa-coins"></i>
-                        </button>
-                    `;
-                }
-
-                if (currentRole === 'OWNER') {
-                    actionButtons += `
-                        <button onclick="openOwnerEditModal('${member.id}')" title="Owner: Edit Member" class="p-2 text-amber-600 hover:bg-amber-50 rounded-lg">
-                            <i class="fa-solid fa-pen-to-square"></i>
-                        </button>
-                        <button onclick="deleteMember('${member.id}')" title="Owner: Remove Member" class="p-2 text-red-500 hover:bg-red-50 rounded-lg">
-                            <i class="fa-solid fa-trash-can"></i>
-                        </button>
-                    `;
-                }
-
-                const tr = document.createElement('tr');
-                tr.className = 'hover:bg-slate-50/80 transition-colors';
-                tr.innerHTML = `
-                    <td class="py-3.5 px-4 font-mono text-xs font-semibold text-slate-600">${member.id}</td>
-                    <td class="py-3.5 px-4">
-                        <div class="font-semibold text-slate-900">${member.name} <span class="text-[11px] font-normal text-slate-400">(${member.role || 'Member'})</span></div>
-                        <div class="text-xs text-slate-400">${member.email}</div>
-                    </td>
-                    <td class="py-3.5 px-4 font-mono text-xs text-slate-700">${member.phone}</td>
-                    <td class="py-3.5 px-4 font-mono text-xs text-slate-700">${member.nationalId}</td>
-                    <td class="py-3.5 px-4">${statusBadge}</td>
-                    <td class="py-3.5 px-4 font-semibold text-slate-900">${Number(member.savings).toLocaleString()}</td>
-                    <td class="py-3.5 px-4 font-medium ${member.loan > 0 ? 'text-blue-600' : 'text-slate-400'}">${Number(member.loan).toLocaleString()}</td>
-                    <td class="py-3.5 px-4 text-right whitespace-nowrap">${actionButtons}</td>
-                `;
-                tbody.appendChild(tr);
-            });
         }
 
         // --- 6. ADMIN APPROVAL QUEUES ---
