@@ -1424,5 +1424,14 @@
             saveState();
         });
     </script>
+    <script type="module">
+  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+  const SUPABASE_URL = 'https://iffekszuvahhfpbserwu.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_C045_5Hx-0fpgu8cIsb2w_88eq_5ly';
+
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.supabaseClient = supabase;
+</script>
 </body>
 </html>
