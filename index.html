@@ -261,7 +261,7 @@
                         <form id="verify-tx-form" onsubmit="verifyTransaction(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                             <div>
                                 <label class="block text-xs font-medium text-slate-700 mb-1">Select Member *</label>
-                                <select id="tx-member-select" required class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white"></select>
+                                <select id="tx-member-select" onchange="handleReceiptMemberChange()" required class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white"></select>
                             </div>
 
                             <div>
@@ -291,9 +291,15 @@
                         </form>
                     </div>
 
-                    <!-- Transactions Log -->
+                    <!-- Individual Member Contribution Records Log -->
                     <div>
-                        <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Recent Payment Receipts</h4>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                            <div>
+                                <h4 id="tx-records-heading" class="text-xs font-bold text-slate-500 uppercase tracking-wider">Member Contribution Records</h4>
+                                <p id="tx-records-subtitle" class="text-[11px] text-slate-400">Showing contribution records for a single member.</p>
+                            </div>
+                            <select id="tx-member-filter" onchange="renderTransactions()" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white"></select>
+                        </div>
                         <div class="overflow-x-auto border border-slate-200 rounded-xl">
                             <table class="w-full text-left text-xs">
                                 <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
@@ -395,12 +401,12 @@
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <!-- Live Webhook URL Configuration & Backup -->
                 <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                    <h3 class="font-bold text-slate-900 text-lg">Google Apps Script Live Sync</h3>
+                    <h3 class="font-bold text-slate-900 text-lg">Google Sheets Sync & Backup</h3>
                     <p class="text-sm text-slate-600">
-                        Paste your deployed Google Apps Script Web App URL below so registrations, approvals, and PIN updates sync directly to your Google Sheet.
+                        Configure your sync endpoint URL below so registrations, approvals, and PIN updates sync directly to your Google Sheet, or export local backups anytime.
                     </p>
                     <div class="space-y-2">
-                        <label class="block text-xs font-semibold text-slate-700 uppercase">Web App URL (https://script.google.com/macros/s/.../exec)</label>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase">Sync Endpoint URL (https://script.google.com/macros/s/.../exec)</label>
                         <div class="flex gap-2">
                             <input type="url" id="webhook-url-input" placeholder="https://script.google.com/macros/s/..." class="flex-1 px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-500 focus:outline-none">
                             <button onclick="saveWebhookUrl()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-4 py-2 rounded-xl">
@@ -422,32 +428,21 @@
                     </div>
                 </div>
 
-                <!-- Google Apps Script Snippet Card -->
-                <div class="bg-slate-900 text-slate-100 p-6 rounded-2xl shadow-sm flex flex-col justify-between">
+                <!-- Sync Status & Deployment Card -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
                     <div>
-                        <div class="flex items-center justify-between mb-3">
-                            <h3 class="font-bold text-white text-base">Google Sheets + Apps Script Code</h3>
-                            <button onclick="copyAppsScript()" class="text-xs bg-slate-800 hover:bg-slate-700 text-brand-400 border border-slate-700 px-3 py-1.5 rounded-lg">
-                                <i class="fa-regular fa-copy mr-1"></i> Copy Code
-                            </button>
+                        <h3 class="font-bold text-slate-900 text-base">Live Sync & Portal Status</h3>
+                        <p class="text-xs text-slate-500 mt-1">Updates from member registration, payment verification, and account edits are dispatched to your configured sync URL.</p>
+                        <div class="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-500 font-medium">Sync Endpoint:</span>
+                                <span id="sync-status-text" class="font-mono font-semibold text-slate-700">Not configured</span>
+                            </div>
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-500 font-medium">Contribution View Scope:</span>
+                                <span class="font-semibold text-brand-700">Single-Member Filtered</span>
+                            </div>
                         </div>
-                        <pre id="apps-script-code" class="bg-slate-950 p-4 rounded-xl text-xs font-mono text-emerald-400 overflow-x-auto border border-slate-800 leading-relaxed">function doPost(e) {
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Members") 
-                || SpreadsheetApp.getActiveSpreadsheet().insertSheet("Members");
-  const data = JSON.parse(e.postData.contents);
-  
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(["Timestamp", "Action", "ID", "Name", "Phone", "National ID", "Email", "Role", "Status", "Savings", "Loans"]);
-  }
-  
-  sheet.appendRow([
-    new Date(), data.action || "UPDATE", data.id, data.name, data.phone, 
-    data.nationalId, data.email, data.role || "Member", data.status, data.savings, data.loan
-  ]);
-  
-  return ContentService.createTextOutput(JSON.stringify({ status: "synced" }))
-    .setMimeType(ContentService.MimeType.JSON);
-}</pre>
                     </div>
                 </div>
             </div>
@@ -796,6 +791,7 @@
             localStorage.setItem('bcircle_staff_pins', JSON.stringify(staffPins));
             applyRolePermissions();
             updateDashboardStats();
+            updateSyncIndicator();
             renderMembers();
             renderAdminQueues();
             renderOwnerTable();
@@ -862,7 +858,6 @@
             const txSubmitBtn = document.getElementById('tx-submit-btn');
             const saveChannelBtn = document.getElementById('save-channel-btn');
 
-            // Reset visibility
             navAdmin.classList.add('hidden');
             mobAdmin.classList.add('hidden');
             navOwner.classList.add('hidden');
@@ -986,7 +981,6 @@
                     ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200">Approved</span>`
                     : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">Pending</span>`;
 
-                // Role-based action buttons
                 let actionButtons = `
                     <button onclick="openResetModal('${member.id}')" title="Reset Password / PIN" class="p-2 text-slate-600 hover:text-amber-600 hover:bg-slate-100 rounded-lg">
                         <i class="fa-solid fa-key"></i>
@@ -1358,7 +1352,7 @@
             }
         }
 
-        // --- 10. PAYMENT CHANNELS & TRANSACTIONS ---
+        // --- 10. PAYMENT CHANNELS & SINGLE-MEMBER CONTRIBUTION RECORDS ---
         function loadChannelSettings() {
             document.getElementById('cfg-mpesa').value = channelConfig.mpesa;
             document.getElementById('cfg-account').value = channelConfig.account;
@@ -1381,7 +1375,32 @@
 
         function populateMemberSelect() {
             const select = document.getElementById('tx-member-select');
+            const filterSelect = document.getElementById('tx-member-filter');
+            const previousSelectVal = select.value;
+            const previousFilterVal = filterSelect.value;
+
             select.innerHTML = members.map(m => `<option value="${m.id}">${m.name} (${m.id})</option>`).join('');
+            if (previousSelectVal && members.some(m => m.id === previousSelectVal)) {
+                select.value = previousSelectVal;
+            }
+
+            const defaultSingleMemberId = (previousFilterVal && members.some(m => m.id === previousFilterVal))
+                ? previousFilterVal
+                : (select.value || (members[0] ? members[0].id : ''));
+
+            filterSelect.innerHTML = members.map(m => `<option value="${m.id}">${m.name} (${m.id})</option>`).join('');
+            if (defaultSingleMemberId) {
+                filterSelect.value = defaultSingleMemberId;
+            }
+        }
+
+        function handleReceiptMemberChange() {
+            const selectedMemberId = document.getElementById('tx-member-select').value;
+            const filterSelect = document.getElementById('tx-member-filter');
+            if (selectedMemberId && filterSelect) {
+                filterSelect.value = selectedMemberId;
+                renderTransactions();
+            }
         }
 
         function verifyTransaction(e) {
@@ -1413,8 +1432,10 @@
                 date: new Date().toISOString().slice(0, 16).replace('T', ' ')
             });
 
+            document.getElementById('tx-member-filter').value = member.id;
             saveState();
             document.getElementById('verify-tx-form').reset();
+            document.getElementById('tx-member-select').value = member.id;
             showToast(isStaff
                 ? `Verified ${code} (${formatKES(amount)}) and credited ${member.name}!`
                 : `Receipt ${code} submitted! Awaiting Admin approval.`
@@ -1423,7 +1444,33 @@
 
         function renderTransactions() {
             const tbody = document.getElementById('tx-log-body');
-            tbody.innerHTML = transactions.slice(0, 10).map(tx => {
+            const filterSelect = document.getElementById('tx-member-filter');
+            const heading = document.getElementById('tx-records-heading');
+            const subtitle = document.getElementById('tx-records-subtitle');
+
+            const activeMemberId = filterSelect.value || (members[0] ? members[0].id : '');
+            const activeMember = members.find(m => m.id === activeMemberId);
+
+            // Filter strictly to the selected single member's contribution records
+            const memberTxs = transactions.filter(tx => {
+                if (tx.memberId === activeMemberId) return true;
+                return activeMember && tx.memberName === activeMember.name;
+            });
+
+            if (activeMember) {
+                heading.textContent = `Contribution Records — ${activeMember.name} (${activeMember.id})`;
+                subtitle.textContent = `Showing only ${activeMember.name}'s individual contribution records.`;
+            } else {
+                heading.textContent = 'Member Contribution Records';
+                subtitle.textContent = 'Select a member to view individual contribution records.';
+            }
+
+            if (memberTxs.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-3 text-center text-slate-400">No contribution records found for this member.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = memberTxs.slice(0, 10).map(tx => {
                 const isApproved = tx.status === 'Approved';
                 const badge = isApproved
                     ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-brand-50 text-brand-700">Approved</span>`
@@ -1446,10 +1493,23 @@
         }
 
         // --- 11. WEBHOOK, EXPORT & MODAL HELPERS ---
+        function updateSyncIndicator() {
+            const el = document.getElementById('sync-status-text');
+            if (!el) return;
+            if (webAppUrl) {
+                el.textContent = 'Connected';
+                el.className = 'font-mono font-semibold text-brand-700';
+            } else {
+                el.textContent = 'Not configured';
+                el.className = 'font-mono font-semibold text-slate-500';
+            }
+        }
+
         function saveWebhookUrl() {
             webAppUrl = document.getElementById('webhook-url-input').value.trim();
             localStorage.setItem('bcircle_webhook_url', webAppUrl);
-            showToast('Google Apps Script Web App URL saved.');
+            updateSyncIndicator();
+            showToast('Google Sheets sync URL saved.');
         }
 
         function exportCSV() {
@@ -1474,12 +1534,6 @@
             link.click();
             link.remove();
             showToast('JSON backup downloaded.');
-        }
-
-        function copyAppsScript() {
-            const codeText = document.getElementById('apps-script-code').innerText;
-            navigator.clipboard.writeText(codeText);
-            showToast('Google Apps Script copied!');
         }
 
         function resetDemoData() {
